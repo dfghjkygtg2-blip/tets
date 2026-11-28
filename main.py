@@ -107,14 +107,20 @@ class CasinoBot(commands.Bot):
             except Exception as exc:
                 print(f"❌ Lỗi khi tải {label} ({ext_name}): {type(exc).__name__}: {exc}")
 
-        # 3. Đồng bộ slash command lên server
+        # 3. Đồng bộ slash command cả global lẫn server chỉ định
+        try:
+            global_synced = await self.tree.sync()
+            print(f"🌐 Đã đồng bộ {len(global_synced)} lệnh global.")
+        except Exception as exc:
+            print(f"⚠️ Lỗi đồng bộ global command: {type(exc).__name__}: {exc}")
+
         try:
             guild = discord.Object(id=GUILD_ID)
             self.tree.copy_global_to(guild=guild)
-            synced = await self.tree.sync(guild=guild)
-            print(f"🔄 Đã đồng bộ {len(synced)} lệnh lên Server.")
+            guild_synced = await self.tree.sync(guild=guild)
+            print(f"🔄 Đã đồng bộ {len(guild_synced)} lệnh lên Server {GUILD_ID}.")
         except Exception as exc:
-            print(f"❌ Lỗi đồng bộ slash command: {type(exc).__name__}: {exc}")
+            print(f"❌ Lỗi đồng bộ slash command lên Server: {type(exc).__name__}: {exc}")
 
 
 bot = CasinoBot()

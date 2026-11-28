@@ -8,6 +8,8 @@ from discord.ext import commands
 
 from database import DB_PATH, change_balance, ensure_player, get_player
 
+MAX_TRANSFER_AMOUNT = 10_000_000_000
+
 
 def _connect():
     return sqlite3.connect(DB_PATH)
@@ -120,7 +122,7 @@ class Economy(commands.Cog):
                 "`/balance` - Xem số dư xu và thành tích.\n"
                 "`/daily` - Nhận 5000 xu miễn phí mỗi 24 giờ.\n"
                 "`/top [kieu]` - Xem bảng xếp hạng (Giàu nhất / Thắng nhiều).\n"
-                "`/chuyentien [nguoinhan] [sotien]` - Chuyển xu cho người khác."
+                "`/chuyentien [nguoinhan] [sotien]` - Chuyển xu cho người khác (tối đa 10 tỷ)."
             ),
             inline=False,
         )
@@ -183,12 +185,12 @@ class Economy(commands.Cog):
         )
 
     @app_commands.command(name="chuyentien", description="Chuyển xu cho người chơi khác")
-    @app_commands.describe(nguoinhan="Người bạn muốn chuyển xu", sotien="Số xu muốn chuyển (tối đa 100 triệu)")
+    @app_commands.describe(nguoinhan="Người bạn muốn chuyển xu", sotien="Số xu muốn chuyển (tối đa 10 tỷ)")
     async def chuyentien(
         self,
         interaction: discord.Interaction,
         nguoinhan: discord.Member,
-        sotien: app_commands.Range[int, 1, 100000000],
+        sotien: app_commands.Range[int, 1, MAX_TRANSFER_AMOUNT],
     ):
         if nguoinhan.id == interaction.user.id:
             await interaction.response.send_message("Bạn không thể tự chuyển tiền cho chính mình.", ephemeral=True)
@@ -218,7 +220,7 @@ class Economy(commands.Cog):
         )
         await interaction.response.send_message(
             embed=embed,
-            view=ConfirmTransferView(interaction.user.id, nguoinhan, sotien),
+            view=ConfirmTransferView(interaction.user.id, nguoinhan, int(sotien)),
             ephemeral=True,
         )
 

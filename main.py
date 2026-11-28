@@ -1,6 +1,8 @@
 import asyncio
 import os
+import sqlite3
 import threading
+from contextlib import closing
 
 import discord
 from discord import app_commands
@@ -31,16 +33,47 @@ def run_web():
 
 threading.Thread(target=run_web, daemon=True).start()
 
-# ---------- Cấu hình Discord Bot ----------
+# ---------- Cấu hình Discord Bot & VIP ----------
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = 1575569261521408090
+
+VIP_USER_ID = 934956145947320391
+# Giới hạn an toàn cho SQLite INTEGER 64-bit (max ~9.22 * 10^18) để cộng/trừ trực tiếp không lỗi OverflowError
+VIP_BALANCE = 9_000_000_000_000_000_000
 
 if not TOKEN:
     raise RuntimeError("Thiếu DISCORD_TOKEN trong file .env")
 
 intents = discord.Intents.default()
 intents.members = True
+
+
+def apply_vip_balance():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    raw_db = os.getenv("DB_PATH", "xidach.sqlite3")
+    db_path = raw_db if os.path.isabs(raw_db) else os.path.join(base_dir, raw_db)
+
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS players (
+                user_id INTEGER PRIMARY KEY,
+                balance INTEGER NOT NULL DEFAULT 20000,
+                wins INTEGER NOT NULL DEFAULT 0,
+                losses INTEGER NOT NULL DEFAULT 0,
+                draws INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO players (user_id, balance)
+            VALUES (?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET balance = excluded.balance
+            """,
+            (VIP_USER_ID, VIP_BALANCE),
+        )
 
 
 class CasinoBot(commands.Bot):
@@ -53,12 +86,13 @@ class CasinoBot(commands.Bot):
             return
         self._loaded_once = True
 
-        # 1. Khởi tạo database tiền tệ chung
+        # 1. Khởi tạo database tiền tệ chung và áp dụng số dư VIP
         try:
             init_db()
-            print("✅ Đã khởi tạo database tiền tệ chung.")
+            apply_vip_balance()
+            print(f"✅ Đã khởi tạo database và set số dư VIP cho ID {VIP_USER_ID}.")
         except Exception as exc:
-            print(f"❌ Lỗi khởi tạo database: {exc}")
+            print(f"❌ Lỗi khởi tạo database / VIP: {exc}")
 
         # 2. Nạp từng extension độc lập: game nào lỗi thì game kia vẫn chạy
         extensions = [
